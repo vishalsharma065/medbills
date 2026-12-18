@@ -1,0 +1,297 @@
+{% extends 'inventory/base.html' %}
+{% load humanize %}
+
+{% block title %}Stock & Distribution Register - {{ medicine.clean_name|default:medicine.name }}{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-3 py-3">
+
+  <!-- Breadcrumb & Navigation (hidden on print) -->
+  <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 d-print-none gap-2">
+    <nav aria-label="breadcrumb">
+      <ol class="breadcrumb mb-0">
+        <li class="breadcrumb-item"><a href="{% url 'stock_register_home' %}" class="text-decoration-none"><i class="fa-solid fa-arrow-left me-1"></i>All Medicines</a></li>
+        <li class="breadcrumb-item active" aria-current="page">{{ medicine.clean_name|default:medicine.name|truncatechars:40 }}</li>
+      </ol>
+    </nav>
+    <div class="d-flex gap-2">
+      {% if prev_med %}
+        <a href="{% url 'medicine_register' prev_med.pk %}" class="btn btn-outline-secondary btn-sm shadow-sm" title="Previous: {{ prev_med.clean_name }}">
+          <i class="fa-solid fa-chevron-left me-1"></i> Previous (#{{ prev_med.sl_no }})
+        </a>
+      {% endif %}
+      {% if next_med %}
+        <a href="{% url 'medicine_register' next_med.pk %}" class="btn btn-outline-secondary btn-sm shadow-sm" title="Next: {{ next_med.clean_name }}">
+          Next (#{{ next_med.sl_no }}) <i class="fa-solid fa-chevron-right ms-1"></i>
+        </a>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Document Header Banner Card -->
+  <div class="card shadow-sm border-0 mb-3 bg-white" style="border-left: 5px solid #0f172a !important;">
+    <div class="card-body p-3">
+      <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
+        <div>
+          <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+            <span class="badge bg-dark text-white font-monospace px-2 py-1">[{{ medicine.code|default:"MED" }}]</span>
+            <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-2 py-1">{{ medicine.category }}</span>
+            <span class="badge bg-light text-muted border px-2 py-1">Sl. No. #{{ medicine.sl_no }}</span>
+            <span class="badge bg-light text-dark border px-2 py-1"><i class="fa-solid fa-hospital me-1 text-primary"></i>SDH Sherghatty &bull; Gaya</span>
+          </div>
+          <h4 class="fw-bold text-dark mb-0">
+            {{ medicine.clean_name|default:medicine.name }}
+          </h4>
+          <p class="text-muted small mb-0 font-monospace">
+            {{ medicine.name }}
+          </p>
+        </div>
+
+        <!-- Export Buttons (hidden in print) -->
+        <div class="d-flex flex-wrap gap-2 d-print-none">
+          <a href="{% url 'export_single_register_excel' medicine.pk %}" class="btn btn-success btn-sm shadow-sm fw-semibold">
+            <i class="fa-solid fa-file-excel me-1"></i> Download Excel (.xlsx)
+          </a>
+          <a href="{% url 'export_single_register_pdf' medicine.pk %}" class="btn btn-danger btn-sm shadow-sm fw-semibold">
+            <i class="fa-solid fa-file-pdf me-1"></i> Download PDF (Feature A)
+          </a>
+          <button onclick="window.print()" class="btn btn-primary btn-sm shadow-sm fw-semibold">
+            <i class="fa-solid fa-print me-1"></i> Print / A4 Landscape
+          </button>
+        </div>
+      </div>
+
+      <!-- Live Summary Bar -->
+      <div class="row g-2 mt-2 pt-2 border-top">
+        <div class="col-md-2 col-6">
+          <div class="text-uppercase text-muted small fw-bold" style="font-size: 0.75rem;">Opening Stock</div>
+          <div class="fs-5 fw-bold text-dark font-monospace">{{ medicine.opening_stock|intcomma }} <small class="text-muted fs-6">units</small></div>
+        </div>
+        <div class="col-md-2 col-6">
+          <div class="text-uppercase text-muted small fw-bold" style="font-size: 0.75rem;">Stock Received</div>
+          <div class="fs-5 fw-bold text-success font-monospace">+{{ total_received|intcomma }} <small class="text-muted fs-6">units</small></div>
+        </div>
+        <div class="col-md-3 col-6">
+          <div class="text-uppercase text-muted small fw-bold" style="font-size: 0.75rem;">Total Distributed</div>
+          <div class="fs-5 fw-bold text-primary font-monospace">-{{ total_issued|intcomma }} <small class="text-muted fs-6">units</small></div>
+        </div>
+        <div class="col-md-3 col-6">
+          <div class="text-uppercase text-muted small fw-bold" style="font-size: 0.75rem;">Remaining Balance</div>
+          <div class="fs-5 fw-bold font-monospace {% if final_balance < 0 %}text-danger{% else %}text-success{% endif %}">
+            {{ final_balance|intcomma }} <small class="text-muted fs-6">units</small>
+            {% if final_balance < 0 %}
+              <span class="badge bg-danger ms-1 small">Negative Stock</span>
+            {% endif %}
+          </div>
+        </div>
+        <div class="col-md-2 col-6">
+          <div class="text-uppercase text-muted small fw-bold" style="font-size: 0.75rem;">Transactions</div>
+          <div class="fs-5 fw-bold text-secondary font-monospace">{{ distribution_rows|length }} <small class="text-muted fs-6">entries</small></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Register Document Table Card (14 Columns Template) -->
+  <div class="card shadow-sm border-0 mb-4 bg-white printable-register-card">
+    <div class="card-header bg-dark text-white py-2 d-flex justify-content-between align-items-center">
+      <div>
+        <h6 class="mb-0 fw-bold">
+          <i class="fa-solid fa-receipt me-2 text-info"></i>MEDICINE STOCK AND DISTRIBUTION REGISTER
+        </h6>
+        <small class="text-slate-300" style="font-size: 0.75rem;">Official 14-Column Layout &bull; All Dates in DD/MM/YYYY</small>
+      </div>
+      <div class="d-print-none text-end">
+        <span class="badge bg-light text-dark font-monospace" style="font-size: 0.75rem;">A4 Landscape Formatted</span>
+      </div>
+    </div>
+    <div class="card-body p-0">
+      <div class="table-responsive">
+        <table class="table table-bordered register-table align-middle mb-0">
+          <thead class="text-white text-center" style="background-color: #0f172a; font-size: 0.78rem;">
+            <!-- Group Header Row 1 -->
+            <tr>
+              <th colspan="9" class="border-end border-slate-600 bg-slate-900 py-1">
+                <i class="fa-solid fa-arrow-down-long text-success me-1"></i> INWARD (STOCK RECEIPTS & OPENING)
+              </th>
+              <th colspan="3" class="border-end border-slate-600 bg-slate-800 py-1">
+                <i class="fa-solid fa-arrow-up-long text-warning me-1"></i> OUTWARD (DISTRIBUTIONS / ISSUES)
+              </th>
+              <th rowspan="2" class="bg-slate-900 py-1 align-middle" style="width: 7%;">
+                <i class="fa-solid fa-scale-balanced text-info me-1"></i> BALANCE
+              </th>
+              <th rowspan="2" class="bg-slate-900 py-1 align-middle" style="width: 7%;">
+                <i class="fa-solid fa-signature text-secondary me-1"></i> SIGNATURE
+              </th>
+            </tr>
+            <!-- 14 Standard Template Column Headers -->
+            <tr style="background-color: #1e293b; font-size: 0.75rem;">
+              <th style="width: 4%;" class="align-middle">S. No.</th>
+              <th style="width: 7%;" class="align-middle">Issue No.</th>
+              <th style="width: 6%;" class="align-middle">Issue Date</th>
+              <th style="width: 6%;" class="align-middle">Date</th>
+              <th class="align-middle text-start ps-2" style="width: 15%;">Drug Name</th>
+              <th style="width: 6%;" class="align-middle">Expiry Date</th>
+              <th style="width: 6%;" class="align-middle">Batch No.</th>
+              <th style="width: 8%;" class="align-middle">Coming From</th>
+              <th style="width: 5%;" class="align-middle">Quantity</th>
+              <th style="width: 6%;" class="align-middle">Date</th>
+              <th class="align-middle text-start ps-2" style="width: 14%;">Issued To</th>
+              <th style="width: 5%;" class="align-middle">Quantity</th>
+            </tr>
+          </thead>
+          <tbody style="font-size: 0.8rem;">
+            <!-- Row 1: Opening Stock Row -->
+            <tr class="table-light fw-semibold" style="height: 32px; background-color: #f1f5f9;">
+              <td class="text-center font-monospace">1</td>
+              <td class="text-center text-muted">-</td>
+              <td class="text-center text-muted">-</td>
+              <td class="text-center font-monospace">{{ opening_date }}</td>
+              <td class="text-start ps-2 fw-bold text-dark">{{ medicine.clean_name|default:medicine.name }}</td>
+              <td class="text-center text-muted">-</td>
+              <td class="text-center text-muted">-</td>
+              <td class="text-center text-muted">-</td>
+              <td class="text-end pe-2 font-monospace fw-bold text-dark">{{ medicine.opening_stock|intcomma }}</td>
+              <td class="text-center text-muted">-</td>
+              <td class="text-start ps-2 text-muted">-</td>
+              <td class="text-end pe-2 text-muted">-</td>
+              <td class="text-end pe-2 font-monospace fw-bold text-dark">{{ medicine.opening_stock|intcomma }}</td>
+              <td class="text-center text-muted"></td>
+            </tr>
+
+            <!-- Row 2: Blank Row after opening stock -->
+            <tr class="blank-row" style="height: 22px; background-color: #ffffff;">
+              <td class="text-center text-muted">&nbsp;</td>
+              <td>&nbsp;</td>
+              <td>&nbsp;</td>
+              <td>&nbsp;</td>
+              <td>&nbsp;</td>
+              <td>&nbsp;</td>
+              <td>&nbsp;</td>
+              <td>&nbsp;</td>
+              <td>&nbsp;</td>
+              <td>&nbsp;</td>
+              <td>&nbsp;</td>
+              <td>&nbsp;</td>
+              <td>&nbsp;</td>
+              <td>&nbsp;</td>
+            </tr>
+
+            <!-- Row 3..N: Chronological Transactions (Receipts & Distributions) -->
+            {% if distribution_rows %}
+              {% for row in distribution_rows %}
+                {% if row.type == 'RECEIPT' %}
+                  <!-- INWARD NEW STOCK RECEIPT ROW -->
+                  <tr class="table-success bg-opacity-25" style="height: 30px; background-color: #f0fdf4;">
+                    <td class="text-center font-monospace text-muted">{{ row.sno }}</td>
+                    <td class="text-center font-monospace text-dark">{{ row.issue_no|default:"-" }}</td>
+                    <td class="text-center font-monospace text-dark">{{ row.issue_date|default:"-" }}</td>
+                    <td class="text-center font-monospace fw-bold text-success">{{ row.date_in }}</td>
+                    <td class="text-start ps-2 fw-bold text-success">{{ row.drug_name }}</td>
+                    <td class="text-center font-monospace">{{ row.expiry_date|default:"-" }}</td>
+                    <td class="text-center font-monospace">{{ row.batch_no|default:"-" }}</td>
+                    <td class="text-center font-monospace">{{ row.coming_from|default:"-" }}</td>
+                    <td class="text-end pe-2 font-monospace fw-bold text-success">+{{ row.quantity_in|intcomma }}</td>
+                    <td class="text-center text-muted">-</td>
+                    <td class="text-start ps-2 text-muted">-</td>
+                    <td class="text-end pe-2 text-muted">-</td>
+                    <td class="text-end pe-2 font-monospace fw-bold text-success">
+                      {{ row.balance|intcomma }}
+                    </td>
+                    <td class="text-center text-muted"></td>
+                  </tr>
+                {% else %}
+                  <!-- OUTWARD DISTRIBUTION ROW -->
+                  <tr class="{% if row.is_negative %}table-danger{% endif %}" style="height: 30px;">
+                    <td class="text-center font-monospace text-muted">{{ row.sno }}</td>
+                    <td class="text-center text-muted">-</td>
+                    <td class="text-center text-muted">-</td>
+                    <td class="text-center text-muted">-</td>
+                    <td class="text-start ps-2 text-muted">-</td>
+                    <td class="text-center text-muted">-</td>
+                    <td class="text-center text-muted">-</td>
+                    <td class="text-center text-muted">-</td>
+                    <td class="text-end pe-2 text-muted">-</td>
+                    <td class="text-center font-monospace">{{ row.date_out }}</td>
+                    <td class="text-start ps-2 fw-semibold text-dark">{{ row.issued_to }}</td>
+                    <td class="text-end pe-2 font-monospace fw-bold text-primary">{{ row.quantity_out|intcomma }}</td>
+                    <td class="text-end pe-2 font-monospace fw-bold {% if row.is_negative %}text-danger{% else %}text-success{% endif %}">
+                      {{ row.balance|intcomma }}
+                    </td>
+                    <td class="text-center text-muted"></td>
+                  </tr>
+                {% endif %}
+              {% endfor %}
+            {% else %}
+              <tr>
+                <td colspan="14" class="text-center py-4 text-muted">
+                  <i class="fa-solid fa-circle-info me-1"></i> No transactions recorded for this medicine. Opening stock remains intact.
+                </td>
+              </tr>
+            {% endif %}
+          </tbody>
+          <tfoot class="table-light d-print-none" style="font-size: 0.8rem;">
+            <tr class="fw-bold">
+              <td colspan="8" class="text-end pe-2">Opening Stock:</td>
+              <td class="text-end pe-2 font-monospace">{{ medicine.opening_stock|intcomma }}</td>
+              <td colspan="2" class="text-end pe-2">Total Distributed:</td>
+              <td class="text-end pe-2 font-monospace text-primary">{{ total_issued|intcomma }}</td>
+              <td class="text-end pe-2 font-monospace {% if final_balance < 0 %}text-danger{% else %}text-success{% endif %}">
+                {{ final_balance|intcomma }}
+              </td>
+              <td></td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- Print Styles for Crisp A4 Landscape Printing -->
+<style>
+@media print {
+  @page {
+    size: A4 landscape;
+    margin: 8mm 8mm 8mm 8mm;
+  }
+  body {
+    background-color: #ffffff !important;
+    color: #000000 !important;
+    font-size: 7.5pt !important;
+  }
+  .navbar-custom, .d-print-none, footer, .breadcrumb {
+    display: none !important;
+  }
+  .printable-register-card {
+    border: none !important;
+    box-shadow: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  .register-table {
+    border-collapse: collapse !important;
+    width: 100% !important;
+    font-size: 7pt !important;
+  }
+  .register-table thead {
+    display: table-header-group !important;
+  }
+  .register-table tr {
+    page-break-inside: avoid !important;
+  }
+  .register-table th, .register-table td {
+    border: 1px solid #475569 !important;
+    padding: 2px 3px !important;
+    line-height: 1.15 !important;
+  }
+  .register-table thead th {
+    background-color: #0f172a !important;
+    color: #ffffff !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}
+</style>
+{% endblock %}

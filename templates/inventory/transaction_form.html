@@ -1,0 +1,82 @@
+{% extends 'inventory/base.html' %}
+
+{% block title %}Record Manual Transaction - SDH Sherghatty{% endblock %}
+
+{% block content %}
+<div class="container py-4" style="max-width: 800px;">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h3 class="fw-bold mb-0">Record Manual Stock Transaction</h3>
+    <a href="{% url 'medicine_list' %}" class="btn btn-outline-secondary btn-sm">
+      <i class="fa-solid fa-arrow-left me-1"></i> Back
+    </a>
+  </div>
+
+  <div class="card shadow-sm border-0">
+    <div class="card-body p-4">
+      <form method="post">
+        {% csrf_token %}
+        <div class="row g-3">
+          <div class="col-md-8">
+            <label class="form-label fw-semibold">Medicine</label>
+            {{ form.medicine }}
+          </div>
+          <div class="col-md-4">
+            <label class="form-label fw-semibold">Transaction Type</label>
+            {{ form.transaction_type }}
+          </div>
+
+          <div class="col-12"><hr class="my-2"></div>
+          <h6 class="text-success fw-bold mb-0">Inward Details (If Received)</h6>
+
+          <div class="col-md-4">
+            <label class="form-label small text-muted">Invoice / PO Number</label>
+            {{ form.invoice_no }}
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small text-muted">Received Date</label>
+            {{ form.inward_date }}
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small text-muted">Coming From</label>
+            {{ form.coming_from }}
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small text-muted">Inward Quantity</label>
+            {{ form.inward_qty }}
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small text-muted">Batch Number</label>
+            {{ form.batch_no }}
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small text-muted">Expiry Date</label>
+            {{ form.expiry_date }}
+          </div>
+
+          <div class="col-12"><hr class="my-2"></div>
+          <h6 class="text-danger fw-bold mb-0">Outward Details (If Distributed)</h6>
+
+          <div class="col-md-6">
+            <label class="form-label small text-muted">Issue Date</label>
+            {{ form.outward_date }}
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small text-muted">Issued To (Sub Store / Ward / ANM)</label>
+            {{ form.issued_to }}
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small text-muted">Outward Quantity Distributed</label>
+            {{ form.outward_qty }}
+          </div>
+
+          <div class="col-12 mt-4">
+            <button type="submit" class="btn btn-primary w-100 shadow-sm py-2">
+              <i class="fa-solid fa-check-circle me-1"></i> Save Transaction & Update Running Balance
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

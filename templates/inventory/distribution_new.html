@@ -1,0 +1,183 @@
+{% extends 'inventory/base.html' %}
+{% load static %}
+
+{% block title %}New Distribution Receipt - Medicine Distribution System{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+  <!-- Left Side: Recipient & Item Entry Panel -->
+  <div class="col-lg-5">
+    <div class="card card-modern p-4">
+      <h4 class="brand-font fw-bold mb-3"><i class="fa-solid fa-user-pen me-2 text-primary"></i> 1. Recipient Details</h4>
+      
+      <form method="post" id="distributionForm">
+        {% csrf_token %}
+        <input type="hidden" name="items_json" id="items_json" value="[]">
+
+        <div class="mb-3">
+          <label for="recipient_name" class="form-label fw-semibold">Recipient Name <span class="text-danger">*</span></label>
+          <input type="text" name="recipient_name" id="recipient_name" class="form-control form-control-lg" placeholder="e.g. Dr. A. Sharma / Ward Nurse" required value="{{ recipient_name|default:'' }}" autofocus>
+        </div>
+
+        <div class="mb-4">
+          <label for="organization" class="form-label fw-semibold">Organization / Department <small class="text-muted">(Optional)</small></label>
+          <input type="text" name="organization" id="organization" class="form-control" placeholder="e.g. Emergency Ward / District Health Post" value="{{ organization|default:'' }}">
+        </div>
+
+        <hr class="text-muted mb-4">
+
+        <h4 class="brand-font fw-bold mb-3"><i class="fa-solid fa-magnifying-glass me-2 text-success"></i> 2. Select Medicine &amp; Quantity</h4>
+
+        <!-- Dual Selection: Manual Dropdown OR Search Bar -->
+        <div class="mb-3">
+          <label for="medicineDropdownSelect" class="form-label fw-semibold">Choose Medicine <small class="text-muted">(Dropdown or Search)</small></label>
+
+          <!-- Direct Dropdown Picker with Batch & Expiry Info -->
+          <select id="medicineDropdownSelect" class="form-select form-select-lg mb-2 shadow-sm">
+            <option value="">-- Select Medicine From List --</option>
+            {% for med in medicines %}
+              <option value="{{ med.id }}" data-name="{{ med.name }}" data-category="{{ med.category }}" data-stock="{{ med.current_stock }}" data-batch="{{ med.batch_number }}" data-expiry="{% if med.expiry_date %}{{ med.expiry_date|date:'d M Y' }}{% endif %}">
+                {{ med.name }} {% if med.batch_number %}[Batch: {{ med.batch_number }}]{% endif %} {% if med.expiry_date %}(Exp: {{ med.expiry_date|date:"d M Y" }}){% endif %} (Stock: {{ med.current_stock }})
+              </option>
+            {% endfor %}
+          </select>
+
+          <!-- Live Autocomplete Search Bar -->
+          <div class="position-relative">
+            <div class="input-group">
+              <span class="input-group-text bg-white"><i class="fa-solid fa-search text-muted"></i></span>
+              <input type="text" id="medicineSearchInput" class="form-control" placeholder="Or type medicine name or batch # to search..." autocomplete="off">
+            </div>
+            <div id="searchResults" class="list-group position-absolute w-100 shadow-lg d-none" style="z-index: 1050; max-height: 250px; overflow-y: auto;"></div>
+          </div>
+        </div>
+
+        <!-- Selected Item Staging & Manual Quantity Box -->
+        <div class="card bg-light border p-3 mb-3">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <div>
+              <div id="selectedMedName" class="fw-bold text-dark fs-6">Select medicine above</div>
+              <div id="selectedMedBatchExp" class="fs-7 text-muted"></div>
+            </div>
+            <div id="selectedMedStock" class="fs-7"></div>
+          </div>
+          <div class="row g-2 align-items-center">
+            <div class="col-7">
+              <label for="medQtyInput" class="form-label fs-7 fw-semibold text-muted mb-1">Quantity to Issue:</label>
+              <div class="input-group">
+                <span class="input-group-text bg-white fw-bold"><i class="fa-solid fa-calculator text-muted"></i></span>
+                <input type="number" id="medQtyInput" class="form-control form-control-lg fw-bold text-primary" placeholder="Qty" min="1" value="1">
+              </div>
+            </div>
+            <div class="col-5 align-self-end">
+              <button type="button" id="addMedBtn" class="btn btn-success btn-lg w-100 fw-bold">
+                <i class="fa-solid fa-plus me-1"></i> Add
+              </button>
+            </div>
+          </div>
+          <!-- Quick Qty Buttons -->
+          <div class="d-flex align-items-center gap-1 mt-3 flex-wrap">
+            <small class="text-muted me-1 fw-semibold">Quick Qty:</small>
+            <button type="button" class="btn btn-sm btn-outline-secondary quick-qty-set px-2" data-qty="1">1</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary quick-qty-set px-2" data-qty="5">5</button>
+            <button type="button" class="btn btn-sm btn-outline-primary quick-qty-btn px-2" data-qty="10">+10</button>
+            <button type="button" class="btn btn-sm btn-outline-primary quick-qty-btn px-2" data-qty="50">+50</button>
+            <button type="button" class="btn btn-sm btn-outline-primary quick-qty-btn px-2" data-qty="100">+100</button>
+            <button type="button" class="btn btn-sm btn-outline-primary quick-qty-btn px-2" data-qty="500">+500</button>
+          </div>
+        </div>
+
+        <div class="d-grid mt-4">
+          <button type="submit" id="generateReceiptBtn" class="btn btn-primary btn-lg fw-bold rounded-3 shadow" disabled>
+            <i class="fa-solid fa-file-circle-check me-2"></i> Save &amp; Generate Receipt
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Right Side: Live Staged Receipt Table -->
+  <div class="col-lg-7">
+    <div class="card card-modern p-4 h-100">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h4 class="brand-font fw-bold mb-0"><i class="fa-solid fa-receipt me-2 text-primary"></i> Receipt Items Staging</h4>
+        <span class="badge bg-primary fs-7 rounded-pill px-3" id="stagedCountBadge">Live Preview</span>
+      </div>
+
+      <div class="table-responsive flex-grow-1">
+        <table class="table table-custom table-bordered align-middle">
+          <thead>
+            <tr>
+              <th style="width: 40px;" class="text-center">#</th>
+              <th>Medicine Name</th>
+              <th>Stock Status</th>
+              <th style="width: 150px;" class="text-center">Issued Qty</th>
+              <th style="width: 50px;" class="text-end">Action</th>
+            </tr>
+          </thead>
+          <tbody id="receiptItemsBody">
+            <tr id="emptyReceiptRow">
+              <td colspan="5" class="text-center py-5 text-muted">
+                <i class="fa-solid fa-basket-shopping fa-3x mb-3 text-secondary"></i>
+                <h6>No medicines added to this receipt yet.</h6>
+                <small>Select or search a medicine on the left to add items.</small>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Insufficient Stock Warning Modal Pop-Up -->
+<div class="modal fade" id="stockWarningModal" tabindex="-1" aria-labelledby="stockWarningModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-danger shadow-lg">
+      <div class="modal-header bg-danger text-white">
+        <h5 class="modal-title fw-bold" id="stockWarningModalLabel">
+          <i class="fa-solid fa-triangle-exclamation me-2"></i> Insufficient Stock Warning
+        </h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body text-center p-4">
+        <div class="d-inline-flex align-items-center justify-content-center bg-danger-subtle text-danger rounded-circle mb-3" style="width: 64px; height: 64px; font-size: 2rem;">
+          <i class="fa-solid fa-boxes-packing"></i>
+        </div>
+        <h4 class="fw-bold text-dark mb-2" id="warningMedName">Medicine Name</h4>
+        <p class="text-muted mb-3">
+          Requested quantity exceeds the available stock in inventory.
+        </p>
+
+        <div class="row g-2 bg-light border p-3 rounded-3 mb-3">
+          <div class="col-6 border-end">
+            <small class="text-muted text-uppercase fw-semibold">Available Stock</small>
+            <div class="fs-4 fw-bold text-success" id="warningAvailableStock">0</div>
+          </div>
+          <div class="col-6">
+            <small class="text-muted text-uppercase fw-semibold">Requested Qty</small>
+            <div class="fs-4 fw-bold text-danger" id="warningRequestedQty">0</div>
+          </div>
+        </div>
+
+        <div class="alert alert-warning text-start fs-7 mb-0">
+          <i class="fa-solid fa-circle-info me-1"></i>
+          Please adjust the requested quantity or refill stock using the <strong>Update Stock</strong> page before distributing.
+        </div>
+      </div>
+      <div class="modal-footer bg-light">
+        <button type="button" class="btn btn-secondary fw-bold rounded-pill px-4" data-bs-dismiss="modal">
+          Adjust Quantity
+        </button>
+        <a href="{% url 'stock_update' %}" class="btn btn-danger fw-bold rounded-pill px-4">
+          <i class="fa-solid fa-plus me-1"></i> Update Stock Now
+        </a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/distribution.js' %}"></script>
+{% endblock %}

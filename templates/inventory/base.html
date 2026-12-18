@@ -1,0 +1,155 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}BMSICL Medicine Stock & Distribution Register - Sherghatty SDH{% endblock %}</title>
+  <!-- Bootstrap 5 CSS -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <!-- FontAwesome Icons -->
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet">
+  <style>
+    :root {
+      --primary: #0284c7;
+      --primary-dark: #0369a1;
+      --secondary: #0f172a;
+    }
+    body {
+      background-color: #f8fafc;
+      color: #1e293b;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    .navbar-custom {
+      background-color: #0f172a;
+      box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1);
+      padding: 0.75rem 1.5rem;
+    }
+    .navbar-custom .navbar-brand {
+      color: #38bdf8;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+    }
+    .navbar-custom .nav-link {
+      color: #94a3b8;
+      font-weight: 500;
+      margin: 0 4px;
+      padding: 0.5rem 0.85rem;
+      border-radius: 6px;
+      transition: all 0.2s;
+    }
+    .navbar-custom .nav-link:hover, .navbar-custom .nav-link.active {
+      color: #ffffff;
+      background-color: #1e293b;
+    }
+    .stat-card {
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      background: #ffffff;
+      padding: 1.25rem;
+      box-shadow: 0 1px 3px 0 rgba(0,0,0,0.05);
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+    .stat-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1);
+    }
+    .main-card {
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      background: #ffffff;
+      box-shadow: 0 1px 3px 0 rgba(0,0,0,0.05);
+    }
+    @media print {
+      .d-print-none, .navbar-custom, footer { display: none !important; }
+      body { background: white !important; font-size: 8.5pt !important; }
+      .container-fluid, .container { width: 100% !important; max-width: 100% !important; padding: 0 !important; }
+    }
+  </style>
+  {% block extra_head %}{% endblock %}
+</head>
+<body>
+
+  <nav class="navbar navbar-expand-lg navbar-custom sticky-top d-print-none">
+    <div class="container-fluid px-4">
+      <a class="navbar-brand d-flex align-items-center gap-2" href="{% url 'stock_register_home' %}">
+        <i class="fa-solid fa-hospital fa-lg text-info"></i>
+        <span>SDH Sherghatty <small class="fs-6 text-light fw-normal opacity-75">| Medicine Stock & Distribution Register</small></span>
+      </a>
+      <button class="navbar-toggler text-white" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+        <span class="navbar-toggler-icon" style="filter: invert(1);"></span>
+      </button>
+
+      <div class="collapse navbar-collapse" id="navbarNav">
+        <ul class="navbar-nav me-auto mb-2 mb-lg-0 ms-lg-3">
+          <li class="nav-item">
+            <a class="nav-link {% if request.resolver_match.url_name == 'stock_register_home' %}active{% endif %}" href="{% url 'stock_register_home' %}">
+              <i class="fa-solid fa-clipboard-list me-1"></i> Stock & Distribution Hub
+            </a>
+          </li>
+          <li class="nav-item">
+            <a class="nav-link {% if request.resolver_match.url_name == 'validation_report' %}active{% endif %}" href="{% url 'validation_report' %}">
+              <i class="fa-solid fa-shield-halved me-1 text-warning"></i> Audit & Validation
+            </a>
+          </li>
+          <li class="nav-item dropdown">
+            <a class="nav-link dropdown-toggle" href="#" id="exportDropdown" role="button" data-bs-toggle="dropdown">
+              <i class="fa-solid fa-download me-1"></i> Export Registers
+            </a>
+            <ul class="dropdown-menu dropdown-menu-dark shadow">
+              <li>
+                <a class="dropdown-item" href="{% url 'export_all_registers_zip' %}?format=excel">
+                  <i class="fa-solid fa-file-zipper me-2 text-warning"></i> All 296 Registers as Excel ZIP (.xlsx)
+                </a>
+              </li>
+              <li>
+                <a class="dropdown-item" href="{% url 'export_all_registers_zip' %}?format=pdf">
+                  <i class="fa-solid fa-file-pdf me-2 text-danger"></i> All 296 Registers as PDF ZIP (.pdf)
+                </a>
+              </li>
+              <li><hr class="dropdown-divider"></li>
+              <li>
+                <a class="dropdown-item" href="{% url 'export_master_excel' %}">
+                  <i class="fa-solid fa-file-excel me-2 text-success"></i> Master Stock Register (All Sheets)
+                </a>
+              </li>
+            </ul>
+          </li>
+        </ul>
+
+        <div class="d-flex align-items-center gap-2">
+          <a href="{% url 'validation_report' %}" class="btn btn-sm btn-outline-warning text-nowrap" title="Section 6 Data Validation & Audit">
+            <i class="fa-solid fa-triangle-exclamation me-1"></i> Validation Audit
+          </a>
+          <a href="{% url 'export_all_registers_zip' %}?format=excel" class="btn btn-sm btn-warning text-dark fw-bold text-nowrap">
+            <i class="fa-solid fa-file-zipper me-1"></i> Download All ZIP
+          </a>
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  <main class="flex-grow-1">
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="bg-white border-top py-3 mt-auto text-center text-muted small d-print-none">
+    <div class="container-fluid px-4">
+      <div class="d-flex flex-wrap justify-content-between align-items-center">
+        <div>
+          <strong>BMSICL Medicine Stock & Distribution Register System</strong> &bull; Sherghatty SDH, Gaya, Bihar
+        </div>
+        <div>
+          Template Reference: Dual-Sided 11-Column Stock Ledger &bull; Form 6/8 Compatible &bull; Ready for A4 Print
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Bootstrap 5 Bundle JS -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" onerror="this.src='https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.3/js/bootstrap.bundle.min.js'"></script>
+</body>
+</html>

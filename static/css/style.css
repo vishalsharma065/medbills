@@ -1,0 +1,189 @@
+/* Modern CSS System for Medicine Distribution & Receipt System */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@500;600;700&display=swap');
+
+:root {
+  --primary-gradient: linear-gradient(135deg, #0d6efd 0%, #0a58ca 100%);
+  --brand-gradient: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
+  --accent-teal: #0d9488;
+  --accent-purple: #6d28d9;
+  --bg-main: #f8fafc;
+  --card-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.05), 0 8px 10px -6px rgba(0, 0, 0, 0.01);
+  --hover-transform: translateY(-3px);
+  --border-radius: 12px;
+}
+
+body {
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  background-color: var(--bg-main);
+  color: #1e293b;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.brand-font {
+  font-family: 'Outfit', sans-serif;
+}
+
+/* Navbar */
+.navbar-custom {
+  background: #ffffff;
+  border-bottom: 1px solid #e2e8f0;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.03);
+}
+
+.navbar-brand {
+  font-family: 'Outfit', sans-serif;
+  font-weight: 700;
+  font-size: 1.35rem;
+  color: #0f172a !important;
+}
+
+.navbar-brand i {
+  color: #0284c7;
+}
+
+.nav-link {
+  font-weight: 500;
+  color: #475569;
+  padding: 0.5rem 0.9rem !important;
+  border-radius: 8px;
+  transition: all 0.2s ease;
+}
+
+.nav-link:hover, .nav-link.active {
+  color: #0284c7;
+  background-color: #f0f9ff;
+}
+
+/* Cards & Stats */
+.card-modern {
+  border: 1px solid #e2e8f0;
+  border-radius: var(--border-radius);
+  background: #ffffff;
+  box-shadow: var(--card-shadow);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.card-stat {
+  border-left: 4px solid #0284c7;
+}
+
+.card-stat.stat-stock {
+  border-left-color: #10b981;
+}
+
+.card-stat.stat-dist {
+  border-left-color: #8b5cf6;
+}
+
+.card-stat.stat-alert {
+  border-left-color: #ef4444;
+}
+
+.action-card {
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 1.25rem;
+  background: #ffffff;
+  text-decoration: none;
+  color: #1e293b;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  transition: all 0.25s ease;
+}
+
+.action-card:hover {
+  transform: var(--hover-transform);
+  box-shadow: 0 12px 20px -5px rgba(2, 132, 199, 0.15);
+  border-color: #93c5fd;
+  color: #0369a1;
+}
+
+.action-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.4rem;
+}
+
+/* Custom Badges */
+.badge-category {
+  font-weight: 500;
+  padding: 0.35em 0.65em;
+  border-radius: 6px;
+  background-color: #f1f5f9;
+  color: #334155;
+  border: 1px solid #cbd5e1;
+}
+
+/* Stock Badges */
+.badge-stock-high {
+  background-color: #dcfce7;
+  color: #166534;
+}
+
+.badge-stock-medium {
+  background-color: #fef9c3;
+  color: #854d0e;
+}
+
+.badge-stock-low {
+  background-color: #fee2e2;
+  color: #991b1b;
+}
+
+/* Table Styling */
+.table-custom {
+  vertical-align: middle;
+}
+
+.table-custom th {
+  background-color: #f8fafc;
+  color: #475569;
+  font-weight: 600;
+  font-size: 0.85rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  border-bottom: 2px solid #e2e8f0;
+}
+
+/* Receipt Print Styling */
+.receipt-box {
+  background: #ffffff;
+  padding: 2.5rem;
+  border-radius: 12px;
+  border: 1px solid #cbd5e1;
+  max-width: 800px;
+  margin: 0 auto;
+}
+
+@media print {
+  body {
+    background-color: #ffffff !important;
+    color: #000000 !important;
+    font-size: 12pt;
+  }
+  
+  .no-print, nav, footer, .btn, .alert {
+    display: none !important;
+  }
+
+  .receipt-box {
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+
+  @page {
+    size: A4;
+    margin: 15mm;
+  }
+}

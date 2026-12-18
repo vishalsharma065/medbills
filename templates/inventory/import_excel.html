@@ -1,0 +1,45 @@
+{% extends 'inventory/base.html' %}
+
+{% block title %}Import Medicines - Medicine Distribution System{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-md-8 col-lg-6">
+    <div class="card card-modern p-4">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h3 class="brand-font fw-bold mb-0"><i class="fa-solid fa-file-excel text-success me-2"></i> Import Excel File</h3>
+        <a href="{% url 'medicine_list' %}" class="btn btn-outline-secondary btn-sm"><i class="fa-solid fa-arrow-left me-1"></i> Back</a>
+      </div>
+      <p class="text-muted fs-7 mb-4">Bulk update or create medicine inventory by uploading an Excel spreadsheet (.xlsx).</p>
+
+      <form method="post" enctype="multipart/form-data" class="mb-4">
+        {% csrf_token %}
+        <div class="mb-4">
+          <label class="form-label fw-semibold">Select Excel File (.xlsx)</label>
+          {{ form.excel_file }}
+        </div>
+
+        <div class="d-flex gap-2">
+          <button type="submit" class="btn btn-success btn-lg w-100 fw-bold rounded-3 shadow-sm">
+            <i class="fa-solid fa-upload me-2"></i> Upload & Process File
+          </button>
+        </div>
+      </form>
+
+      <div class="card bg-light border p-3 rounded-3">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <h6 class="fw-bold mb-0"><i class="fa-solid fa-circle-info me-1 text-primary"></i> Excel Format Guidelines</h6>
+          <a href="{% url 'sample_excel_download' %}" class="btn btn-sm btn-outline-primary fw-bold">
+            <i class="fa-solid fa-download me-1"></i> Download Template
+          </a>
+        </div>
+        <ul class="fs-7 text-muted mb-0 ps-3">
+          <li>Required columns: <strong>Medicine Name</strong>, <strong>Category</strong>, <strong>Current Stock</strong>.</li>
+          <li>If a medicine name matches an existing record, the system updates its stock and category automatically.</li>
+          <li>Supported categories: <code>Tablet</code>, <code>Capsule</code>, <code>Syrup</code>, <code>Injection</code>, <code>Powder</code>, <code>Consumable</code>, <code>Cotton</code>, <code>Ointment</code>, <code>Drop</code>.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

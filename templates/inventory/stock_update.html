@@ -1,0 +1,89 @@
+{% extends 'inventory/base.html' %}
+
+{% block title %}Update Stock - Medicine Distribution System{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-md-8 col-lg-6">
+    <div class="card card-modern p-4">
+      <div class="text-center mb-4">
+        <div class="d-inline-flex align-items-center justify-content-center bg-success text-white rounded-circle mb-2" style="width: 56px; height: 56px; font-size: 1.5rem;">
+          <i class="fa-solid fa-boxes-stacked"></i>
+        </div>
+        <h3 class="brand-font fw-bold mb-1">Update Medicine Stock</h3>
+        <p class="text-muted fs-7">Select a medicine and add newly received stock quantity.</p>
+      </div>
+
+      <form method="post" id="stockForm">
+        {% csrf_token %}
+        <div class="mb-3">
+          <label class="form-label fw-semibold">Select Medicine <span class="text-danger">*</span></label>
+          {{ form.medicine }}
+        </div>
+
+        <!-- Live Current Stock Display Card -->
+        <div id="stockDisplayCard" class="card bg-light border p-3 mb-3 d-none">
+          <div class="d-flex justify-content-between align-items-center">
+            <div>
+              <small class="text-muted fw-semibold text-uppercase">Current Stock</small>
+              <div class="fs-4 fw-bold text-dark" id="currentStockVal">0</div>
+            </div>
+            <div class="text-end">
+              <small class="text-muted fw-semibold text-uppercase">Projected Total</small>
+              <div class="fs-4 fw-bold text-success" id="projectedStockVal">0</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="mb-4">
+          <label class="form-label fw-semibold">Newly Received Quantity to Add <span class="text-danger">*</span></label>
+          {{ form.added_quantity }}
+          <small class="text-muted">This quantity will be automatically added to the existing stock.</small>
+        </div>
+
+        <button type="submit" class="btn btn-success btn-lg w-100 fw-bold rounded-3 shadow-sm">
+          <i class="fa-solid fa-circle-plus me-2"></i> Save & Add to Stock
+        </button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  const medSelect = document.getElementById('id_medicine_select');
+  const qtyInput = document.querySelector('input[name="added_quantity"]');
+  const card = document.getElementById('stockDisplayCard');
+  const currentVal = document.getElementById('currentStockVal');
+  const projectedVal = document.getElementById('projectedStockVal');
+  
+  let currentStock = 0;
+
+  medSelect.addEventListener('change', function() {
+    const medId = medSelect.value;
+    if (!medId) {
+      card.classList.add('d-none');
+      return;
+    }
+
+    fetch(`/api/medicines/${medId}/`)
+      .then(res => res.json())
+      .then(data => {
+        currentStock = data.current_stock;
+        currentVal.textContent = `${currentStock} units`;
+        card.classList.remove('d-none');
+        updateProjected();
+      });
+  });
+
+  qtyInput.addEventListener('input', updateProjected);
+
+  function updateProjected() {
+    const added = parseInt(qtyInput.value) || 0;
+    projectedVal.textContent = `${currentStock + added} units`;
+  }
+});
+</script>
+{% endblock %}

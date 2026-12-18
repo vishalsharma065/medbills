@@ -1,0 +1,385 @@
+{% extends 'inventory/base.html' %}
+{% load humanize %}
+
+{% block title %}Validate Extracted Stock Receipts - {{ source_file }}{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-4 py-4">
+
+  <!-- Breadcrumbs -->
+  <nav aria-label="breadcrumb" class="mb-3">
+    <ol class="breadcrumb mb-0">
+      <li class="breadcrumb-item"><a href="{% url 'stock_register_home' %}" class="text-decoration-none"><i class="fa-solid fa-arrow-left me-1"></i>Stock Register Hub</a></li>
+      <li class="breadcrumb-item active" aria-current="page">Validate Stock Receipts ({{ source_file }})</li>
+    </ol>
+  </nav>
+
+  <!-- Alert Messages -->
+  {% if messages %}
+    {% for message in messages %}
+      <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show shadow-sm d-flex align-items-center mb-4" role="alert">
+        <i class="fa-solid fa-circle-info fs-5 me-2"></i>
+        <div>{{ message }}</div>
+        <button type="button" class="btn-close ms-auto" data-bs-dismiss="alert" aria-label="Close"></button>
+      </div>
+    {% endfor %}
+  {% endif %}
+
+  <!-- Header Banner -->
+  <div class="card shadow-sm border-0 mb-4 bg-white" style="border-left: 5px solid #059669 !important;">
+    <div class="card-body p-4">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+          <div class="d-flex align-items-center gap-2 mb-2">
+            <span class="badge bg-success text-uppercase px-2 py-1"><i class="fa-solid fa-shield-check me-1"></i>Section 3 Validation</span>
+            <span class="badge bg-light text-dark border px-2 py-1"><i class="fa-solid fa-file-pdf text-danger me-1"></i>Source: {{ source_file }}</span>
+            {% if detected_date %}
+              <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1">
+                <i class="fa-solid fa-calendar-check me-1"></i>Actual Document Date: <strong>{{ detected_date|date:"d/m/Y" }}</strong>
+              </span>
+            {% endif %}
+          </div>
+          <h2 class="fw-bold mb-1 text-dark">
+            <i class="fa-solid fa-clipboard-check text-success me-2"></i>Review & Validate Inward Stock Receipts
+          </h2>
+          <p class="text-muted mb-0">
+            Compare extracted dates and received quantities against your uploaded source document. 
+            <strong>No stock balances are changed until you click "Approve & Commit".</strong>
+          </p>
+        </div>
+
+        <!-- Direct Actions -->
+        <div class="d-flex flex-wrap gap-2">
+          <form method="post" class="d-inline">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="discard">
+            <button type="submit" class="btn btn-outline-danger shadow-sm fw-semibold" onclick="return confirm('Discard all extracted records? No registers will be updated.');">
+              <i class="fa-solid fa-trash-can me-1"></i> Cancel & Discard
+            </button>
+          </form>
+
+          <form method="post" class="d-inline">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="confirm">
+            <button type="submit" class="btn btn-success shadow-sm fw-bold px-4">
+              <i class="fa-solid fa-check-double me-1"></i> Approve & Commit to Register ({{ total_count }})
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 5 Verification KPI Summary Cards -->
+  <div class="row g-3 mb-4">
+    <div class="col-xl col-md-4 col-sm-6">
+      <div class="card shadow-sm border-0 h-100 p-3 bg-white border-start border-4 border-primary">
+        <div class="text-uppercase text-muted fw-bold small">Total Items Extracted</div>
+        <div class="fs-3 fw-bold text-dark mt-1">{{ total_count }}</div>
+        <small class="text-muted">Rows parsed from {{ source_file }}</small>
+      </div>
+    </div>
+
+    <div class="col-xl col-md-4 col-sm-6">
+      <div class="card shadow-sm border-0 h-100 p-3 bg-white border-start border-4 border-success">
+        <div class="text-uppercase text-muted fw-bold small">Verified Received Quantity</div>
+        <div class="fs-3 fw-bold text-success mt-1">+{{ total_units|intcomma }}</div>
+        <small class="text-muted">Total units to add to balances</small>
+      </div>
+    </div>
+
+    <div class="col-xl col-md-4 col-sm-6">
+      <div class="card shadow-sm border-0 h-100 p-3 bg-white border-start border-4 border-info">
+        <div class="text-uppercase text-muted fw-bold small">Matched to Existing Meds</div>
+        <div class="fs-3 fw-bold text-info mt-1">{{ matched_count }}</div>
+        <small class="text-muted">Will append to existing registers</small>
+      </div>
+    </div>
+
+    <div class="col-xl col-md-6 col-sm-6">
+      <div class="card shadow-sm border-0 h-100 p-3 bg-white border-start border-4 border-warning">
+        <div class="text-uppercase text-muted fw-bold small">New Registers to Initialize</div>
+        <div class="fs-3 fw-bold text-warning-emphasis mt-1">{{ new_count }}</div>
+        <small class="text-muted">Will create new registers with opening stock</small>
+      </div>
+    </div>
+
+    <div class="col-xl col-md-6 col-sm-12">
+      <div class="card shadow-sm border-0 h-100 p-3 bg-white border-start border-4 {% if flagged_count > 0 %}border-danger{% else %}border-secondary{% endif %}">
+        <div class="text-uppercase text-muted fw-bold small">Flagged / Needs Attention</div>
+        <div class="fs-3 fw-bold {% if flagged_count > 0 %}text-danger{% else %}text-muted{% endif %} mt-1">{{ flagged_count }}</div>
+        <small class="text-muted">Unclear dates or quantities</small>
+      </div>
+    </div>
+  </div>
+
+  <!-- Search and Filtering -->
+  <div class="card shadow-sm border-0 mb-4">
+    <div class="card-header bg-white py-3 border-bottom">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+          <h5 class="mb-0 fw-bold text-dark">
+            <i class="fa-solid fa-list-check text-success me-2"></i>Extracted Stock Receipt Table ({{ total_count }} Rows)
+          </h5>
+          <small class="text-muted">Review each item below. You can update any quantity or date before committing.</small>
+        </div>
+
+        <!-- Filter Buttons -->
+        <div class="btn-group btn-group-sm" role="group">
+          <button type="button" class="btn btn-outline-primary active filter-btn" data-filter="all">All ({{ total_count }})</button>
+          <button type="button" class="btn btn-outline-success filter-btn" data-filter="matched">Matched ({{ matched_count }})</button>
+          <button type="button" class="btn btn-outline-warning filter-btn" data-filter="new">New Registers ({{ new_count }})</button>
+          {% if flagged_count > 0 %}
+            <button type="button" class="btn btn-outline-danger filter-btn" data-filter="flagged">Flagged ({{ flagged_count }})</button>
+          {% endif %}
+        </div>
+      </div>
+
+      <!-- Live Search -->
+      <div class="mt-3">
+        <div class="input-group">
+          <span class="input-group-text bg-light border-end-0"><i class="fa-solid fa-magnifying-glass text-muted"></i></span>
+          <input type="text" id="liveReceiptSearch" class="form-control border-start-0" placeholder="Filter extracted records by drug name (e.g. Calcium, Paracetamol, Aspirin) or code (e.g. D0004)...">
+          <button class="btn btn-outline-secondary" type="button" id="clearSearch">Clear</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Table of Extracted Receipts -->
+    <div class="card-body p-0">
+      <div class="table-responsive" style="max-height: 650px; overflow-y: auto;">
+        <table class="table table-hover table-striped align-middle mb-0" id="receiptsTable">
+          <thead class="table-dark sticky-top" style="z-index: 10;">
+            <tr>
+              <th style="width: 50px;" class="text-center">#</th>
+              <th style="width: 100px;" class="text-center">Drug Code</th>
+              <th>Extracted Drug Particulars</th>
+              <th>Matched Register / Target</th>
+              <th style="width: 130px;" class="text-center">Actual Receipt Date</th>
+              <th style="width: 130px;" class="text-end text-success">Verified Quantity</th>
+              <th style="width: 120px;" class="text-center">Issue No. / Date</th>
+              <th style="width: 130px;" class="text-center">Coming From</th>
+              <th style="width: 110px;" class="text-center">Batch No</th>
+              <th style="width: 110px;" class="text-center">Expiry</th>
+              <th style="width: 120px;" class="text-center">Status</th>
+              <th style="width: 90px;" class="text-center">Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in items %}
+              <tr class="receipt-row"
+                  data-name="{{ item.raw_drug_name|lower }}"
+                  data-clean="{{ item.clean_name|lower }}"
+                  data-code="{{ item.drug_code|lower }}"
+                  data-status="{% if item.is_flagged %}flagged{% elif item.is_new_medicine %}new{% else %}matched{% endif %}">
+                
+                <td class="text-center font-monospace text-muted">{{ item.row_sno|default:forloop.counter }}</td>
+
+                <td class="text-center">
+                  {% if item.drug_code %}
+                    <span class="badge bg-slate-100 text-dark border font-monospace px-2 py-1">[{{ item.drug_code }}]</span>
+                  {% else %}
+                    <span class="text-muted small">-</span>
+                  {% endif %}
+                </td>
+
+                <td>
+                  <div class="fw-bold text-dark">{{ item.clean_name|default:item.raw_drug_name }}</div>
+                  <div class="text-muted small text-truncate font-monospace" style="max-width: 380px;" title="{{ item.raw_drug_name }}">{{ item.raw_drug_name }}</div>
+                </td>
+
+                <td>
+                  {% if item.matched_medicine %}
+                    <div class="d-flex align-items-center gap-1">
+                      <i class="fa-solid fa-circle-check text-success"></i>
+                      <span class="fw-semibold text-slate-800">{{ item.matched_medicine.clean_name|truncatechars:35 }}</span>
+                    </div>
+                    <small class="text-muted">Current Balance: <strong>{{ item.matched_medicine.current_stock|intcomma }}</strong> units</small>
+                  {% else %}
+                    <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">
+                      <i class="fa-solid fa-plus-circle me-1"></i>New Register to Initialize
+                    </span>
+                  {% endif %}
+                </td>
+
+                <td class="text-center font-monospace fw-semibold {% if not item.receipt_date %}text-danger bg-danger-subtle{% else %}text-slate-800{% endif %}">
+                  {{ item.receipt_date|date:"d/m/Y"|default:"MISSING" }}
+                </td>
+
+                <td class="text-end font-monospace fw-bold text-success fs-6 pe-3">
+                  +{{ item.quantity|intcomma }}
+                </td>
+
+                <td class="text-center font-monospace small">
+                  {% if item.issue_no %}
+                    <span class="fw-bold text-dark">{{ item.issue_no }}</span>
+                    {% if item.issue_date %}<div class="text-muted" style="font-size: 0.75rem;">{{ item.issue_date|date:"d/m/Y" }}</div>{% endif %}
+                  {% else %}
+                    <span class="text-muted">-</span>
+                  {% endif %}
+                </td>
+
+                <td class="text-center font-monospace small text-slate-700">
+                  {{ item.coming_from|default:"-" }}
+                </td>
+
+                <td class="text-center font-monospace small text-muted">
+                  {{ item.batch_no|default:"-" }}
+                </td>
+
+                <td class="text-center font-monospace small text-muted">
+                  {{ item.expiry_date|date:"d/m/Y"|default:"-" }}
+                </td>
+
+                <td class="text-center">
+                  {% if item.is_flagged %}
+                    <span class="badge bg-danger text-white" title="{{ item.flag_reason }}">
+                      <i class="fa-solid fa-triangle-exclamation me-1"></i>Flagged
+                    </span>
+                  {% elif item.is_new_medicine %}
+                    <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">
+                      <i class="fa-solid fa-folder-plus me-1"></i>New Reg
+                    </span>
+                  {% else %}
+                    <span class="badge bg-success-subtle text-success border border-success-subtle">
+                      <i class="fa-solid fa-check me-1"></i>Verified
+                    </span>
+                  {% endif %}
+                </td>
+
+                <td class="text-center">
+                  <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#editModal{{ item.id }}" title="Edit row date or quantity">
+                    <i class="fa-solid fa-pen-to-square"></i>
+                  </button>
+
+                  <!-- Edit Modal for Item -->
+                  <div class="modal fade" id="editModal{{ item.id }}" tabindex="-1" aria-hidden="true">
+                    <div class="modal-dialog">
+                      <div class="modal-content text-start">
+                        <form method="post">
+                          {% csrf_token %}
+                          <input type="hidden" name="action" value="update_row">
+                          <input type="hidden" name="row_id" value="{{ item.id }}">
+                          <div class="modal-header">
+                            <h5 class="modal-title fw-bold">Edit Extracted Receipt #{{ item.row_sno }}</h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                          </div>
+                          <div class="modal-body">
+                            <div class="mb-3">
+                              <label class="form-label text-muted small fw-bold">Medicine</label>
+                              <div class="fw-bold text-dark">{{ item.clean_name }}</div>
+                              <small class="text-muted font-monospace">[{{ item.drug_code }}]</small>
+                            </div>
+                            <div class="mb-3">
+                              <label class="form-label fw-bold">Verified Received Quantity</label>
+                              <input type="number" name="quantity" class="form-control" value="{{ item.quantity }}" required min="1">
+                            </div>
+                            <div class="mb-3">
+                              <label class="form-label fw-bold">Issue No.</label>
+                              <input type="text" name="issue_no" class="form-control" value="{{ item.issue_no }}">
+                            </div>
+                            <div class="mb-3">
+                              <label class="form-label fw-bold">Coming From</label>
+                              <input type="text" name="coming_from" class="form-control" value="{{ item.coming_from }}">
+                            </div>
+                            <div class="mb-3">
+                              <label class="form-label fw-bold">Actual Receipt Date</label>
+                              <input type="date" name="receipt_date" class="form-control" value="{{ item.receipt_date|date:'Y-m-d' }}" required>
+                            </div>
+                          </div>
+                          <div class="modal-footer">
+                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                            <button type="submit" class="btn btn-primary fw-bold">Save Changes</button>
+                          </div>
+                        </form>
+                      </div>
+                    </div>
+                  </div>
+
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Bottom Action Bar -->
+    <div class="card-footer bg-light p-3 d-flex flex-wrap justify-content-between align-items-center gap-3">
+      <div class="text-muted small">
+        <i class="fa-solid fa-circle-check text-success me-1"></i>
+        Ready to commit <strong>{{ total_count }}</strong> stock receipts (<strong>{{ total_units|intcomma }}</strong> total units) into official registers.
+      </div>
+      <div class="d-flex gap-2">
+        <form method="post" class="d-inline">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="discard">
+          <button type="submit" class="btn btn-outline-danger shadow-sm fw-semibold" onclick="return confirm('Discard this upload?');">
+            <i class="fa-solid fa-trash-can me-1"></i> Discard
+          </button>
+        </form>
+
+        <form method="post" class="d-inline">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="confirm">
+          <button type="submit" class="btn btn-success shadow-sm fw-bold px-4">
+            <i class="fa-solid fa-check-double me-1"></i> Approve & Commit to Register
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- JavaScript for Live Search & Category Filtering -->
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  const searchInput = document.getElementById('liveReceiptSearch');
+  const clearBtn = document.getElementById('clearSearch');
+  const filterBtns = document.querySelectorAll('.filter-btn');
+  const rows = document.querySelectorAll('.receipt-row');
+
+  let activeFilter = 'all';
+
+  function filterRows() {
+    const term = (searchInput.value || '').toLowerCase().trim();
+
+    rows.forEach(row => {
+      const name = row.getAttribute('data-name') || '';
+      const clean = row.getAttribute('data-clean') || '';
+      const code = row.getAttribute('data-code') || '';
+      const status = row.getAttribute('data-status') || '';
+
+      const matchesSearch = !term || name.includes(term) || clean.includes(term) || code.includes(term);
+      const matchesFilter = (activeFilter === 'all') || (status === activeFilter);
+
+      if (matchesSearch && matchesFilter) {
+        row.style.display = '';
+      } else {
+        row.style.display = 'none';
+      }
+    });
+  }
+
+  if (searchInput) {
+    searchInput.addEventListener('input', filterRows);
+  }
+  if (clearBtn) {
+    clearBtn.addEventListener('click', function() {
+      searchInput.value = '';
+      filterRows();
+    });
+  }
+
+  filterBtns.forEach(btn => {
+    btn.addEventListener('click', function() {
+      filterBtns.forEach(b => b.classList.remove('active'));
+      this.classList.add('active');
+      activeFilter = this.getAttribute('data-filter');
+      filterRows();
+    });
+  });
+});
+</script>
+{% endblock %}

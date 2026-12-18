@@ -1,0 +1,119 @@
+{% extends 'inventory/base.html' %}
+
+{% block title %}Receipt {{ distribution.receipt_number }} - Medicine Distribution System{% endblock %}
+
+{% block content %}
+<!-- Top Action Bar (Hidden when Printing) -->
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2 no-print">
+  <a href="{% url 'distribution_history' %}" class="btn btn-outline-secondary rounded-pill px-3">
+    <i class="fa-solid fa-arrow-left me-1"></i> Back to History
+  </a>
+  <div class="d-flex gap-2">
+    <a href="{% url 'distribution_new' %}" class="btn btn-outline-primary fw-bold rounded-pill px-3">
+      <i class="fa-solid fa-plus me-1"></i> New Distribution
+    </a>
+    <button onclick="window.print()" class="btn btn-success btn-lg fw-bold rounded-pill px-4 shadow-sm">
+      <i class="fa-solid fa-print me-2"></i> Print Receipt (A4)
+    </button>
+  </div>
+</div>
+
+<!-- Modern Printable Receipt Card -->
+<div class="receipt-box shadow-sm border rounded-4 bg-white p-4 p-md-5">
+  <!-- Header Banner -->
+  <div class="d-flex justify-content-between align-items-start pb-4 mb-4 border-bottom">
+    <div class="d-flex align-items-center gap-3">
+      <div class="bg-primary text-white rounded-3 d-flex align-items-center justify-content-center" style="width: 52px; height: 52px; font-size: 1.6rem;">
+        <i class="fa-solid fa-file-invoice"></i>
+      </div>
+      <div>
+        <h2 class="brand-font fw-bold mb-0 text-dark" style="letter-spacing: -0.02em;">Distribution &amp; Issue Receipt</h2>
+        <small class="text-muted fw-semibold">Official Medical Supply Issue Voucher</small>
+      </div>
+    </div>
+    <div class="text-end">
+      <div class="badge bg-primary-subtle text-primary border border-primary-subtle fs-6 px-3 py-2 rounded-pill fw-bold brand-font mb-1">
+        {{ distribution.receipt_number }}
+      </div>
+      <div class="fs-7 text-muted">{{ distribution.issued_at|date:"d F Y, h:i A" }}</div>
+    </div>
+  </div>
+
+  <!-- Recipient & Issue Details Card -->
+  <div class="row g-3 mb-4 p-3 bg-light rounded-3 border">
+    <div class="col-md-7 border-end-md">
+      <small class="text-muted text-uppercase fw-bold fs-7 d-block mb-1">Recipient Information</small>
+      <div class="fs-5 fw-bold text-dark">{{ distribution.recipient_name }}</div>
+      {% if distribution.organization %}
+        <div class="fs-6 text-secondary mt-1">
+          <i class="fa-solid fa-building me-1 text-muted"></i> {{ distribution.organization }}
+        </div>
+      {% else %}
+        <div class="fs-7 text-muted italic">No department specified</div>
+      {% endif %}
+    </div>
+
+    <div class="col-md-5 ps-md-4">
+      <small class="text-muted text-uppercase fw-bold fs-7 d-block mb-1">Issue Voucher Metadata</small>
+      <div class="fs-7 mb-1"><strong>Status:</strong> <span class="badge bg-success-subtle text-success border border-success">Issued &amp; Stock Deducted</span></div>
+      <div class="fs-7 mb-1"><strong>Total Items:</strong> {{ distribution.total_items_count }} Medicine(s)</div>
+      <div class="fs-7"><strong>Issued By:</strong> {{ distribution.created_by.username|default:"Store Operator" }}</div>
+    </div>
+  </div>
+
+  <!-- Medicine Items Table -->
+  <div class="table-responsive mb-4">
+    <table class="table table-bordered align-middle mb-0">
+      <thead class="table-light">
+        <tr>
+          <th class="text-center" style="width: 50px;">S.No</th>
+          <th>Medicine / Supply Description</th>
+          <th class="text-center" style="width: 140px;">Quantity Issued</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in distribution.items.all %}
+        <tr>
+          <td class="text-center fw-bold text-muted">{{ forloop.counter }}</td>
+          <td>
+            <div class="fw-bold fs-6 text-dark">{{ item.medicine_name }}</div>
+            {% if item.medicine %}
+              <small class="badge badge-category">{{ item.medicine.category }}</small>
+            {% endif %}
+          </td>
+          <td class="text-center fw-bold fs-5 text-primary">{{ item.quantity }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+      <tfoot>
+        <tr class="table-light fw-bold">
+          <td colspan="2" class="text-end text-uppercase fs-7">Total Quantity Issued:</td>
+          <td class="text-center fs-5 text-primary brand-font">{{ distribution.total_quantity }} units</td>
+        </tr>
+      </tfoot>
+    </table>
+  </div>
+
+  <!-- Bottom Signature & Verification Section -->
+  <div class="row pt-5 mt-4">
+    <div class="col-6">
+      <div class="text-center mx-auto" style="max-width: 250px;">
+        <div style="height: 45px;"></div>
+        <div class="border-top border-dark pt-2">
+          <div class="fw-bold fs-6">Received By</div>
+          <small class="text-muted d-block">(Signature &amp; Name of Recipient)</small>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 d-flex justify-content-end">
+      <div class="text-center mx-auto" style="max-width: 250px;">
+        <div style="height: 45px;"></div>
+        <div class="border-top border-dark pt-2">
+          <div class="fw-bold fs-6">Authorized Signature</div>
+          <small class="text-muted d-block">(Store In-Charge / Issuer Stamp)</small>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

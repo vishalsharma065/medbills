@@ -1,0 +1,204 @@
+{% extends 'inventory/base.html' %}
+
+{% block title %}Distribution Analytics &amp; Sales Report - Medicine Distribution System{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2 no-print">
+  <div>
+    <h2 class="brand-font fw-bold mb-1">Distribution Analytics &amp; Reports</h2>
+    <p class="text-muted mb-0">Track total quantities distributed by medicine daily, weekly, and monthly.</p>
+  </div>
+  <button onclick="window.print()" class="btn btn-success fw-bold rounded-pill px-4 shadow-sm">
+    <i class="fa-solid fa-print me-2"></i> Print Report (A4)
+  </button>
+</div>
+
+<!-- Filter Bar Card -->
+<div class="card card-modern p-3 mb-4 no-print">
+  <form method="get" action="{% url 'distribution_reports' %}" class="row g-2 align-items-center">
+    <div class="col-md-5">
+      <div class="btn-group w-100" role="group">
+        <a href="?period=today{% if query %}&q={{ query }}{% endif %}" class="btn btn-outline-primary {% if period == 'today' %}active fw-bold{% endif %}">
+          📅 Today
+        </a>
+        <a href="?period=week{% if query %}&q={{ query }}{% endif %}" class="btn btn-outline-primary {% if period == 'week' %}active fw-bold{% endif %}">
+          📆 Last 7 Days
+        </a>
+        <a href="?period=month{% if query %}&q={{ query }}{% endif %}" class="btn btn-outline-primary {% if period == 'month' %}active fw-bold{% endif %}">
+          🗓️ Last 30 Days
+        </a>
+      </div>
+    </div>
+
+    <div class="col-md-5">
+      <div class="input-group">
+        <span class="input-group-text bg-white"><i class="fa-solid fa-magnifying-glass text-muted"></i></span>
+        <input type="text" name="q" class="form-control" placeholder="Search medicine in report..." value="{{ query }}">
+        <input type="hidden" name="period" value="{{ period }}">
+      </div>
+    </div>
+
+    <div class="col-md-2">
+      <button type="submit" class="btn btn-secondary w-100"><i class="fa-solid fa-filter me-1"></i> Filter</button>
+    </div>
+  </form>
+
+  <!-- Custom Date Range Form Row -->
+  <form method="get" action="{% url 'distribution_reports' %}" class="row g-2 align-items-center mt-2 pt-2 border-top">
+    <input type="hidden" name="period" value="custom">
+    <div class="col-auto">
+      <small class="text-muted fw-bold text-uppercase">Custom Range:</small>
+    </div>
+    <div class="col-md-3">
+      <input type="date" name="start_date" class="form-control form-control-sm" value="{{ start_date_str }}">
+    </div>
+    <div class="col-auto"><span class="text-muted">to</span></div>
+    <div class="col-md-3">
+      <input type="date" name="end_date" class="form-control form-control-sm" value="{{ end_date_str }}">
+    </div>
+    <div class="col-md-2">
+      <button type="submit" class="btn btn-sm btn-outline-secondary w-100">Apply Dates</button>
+    </div>
+  </form>
+</div>
+
+<!-- Print Header Banner (Only Visible on Printouts) -->
+<div class="d-none d-print-block mb-4">
+  <h2 class="brand-font fw-bold mb-1">Medicine Distribution Summary Report</h2>
+  <div class="text-secondary fw-semibold">
+    Period: {{ start_date|date:"d M Y" }} to {{ end_date|date:"d M Y" }}
+  </div>
+  <hr>
+</div>
+
+<!-- KPI Metrics Row -->
+<div class="row g-3 mb-4">
+  <div class="col-md-3">
+    <div class="card card-modern card-stat p-3">
+      <div class="d-flex justify-content-between align-items-center">
+        <div>
+          <div class="text-muted fs-7 fw-semibold text-uppercase">Total Quantity Issued</div>
+          <div class="fs-2 fw-bold brand-font text-primary mt-1">{{ total_period_quantity }} <small class="fs-6 text-muted">units</small></div>
+        </div>
+        <div class="action-icon bg-primary-subtle text-primary">
+          <i class="fa-solid fa-boxes-stacked"></i>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-md-3">
+    <div class="card card-modern card-stat stat-stock p-3">
+      <div class="d-flex justify-content-between align-items-center">
+        <div>
+          <div class="text-muted fs-7 fw-semibold text-uppercase">Total Receipts</div>
+          <div class="fs-2 fw-bold brand-font text-success mt-1">{{ total_period_receipts }}</div>
+        </div>
+        <div class="action-icon bg-success-subtle text-success">
+          <i class="fa-solid fa-file-invoice"></i>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-md-3">
+    <div class="card card-modern card-stat stat-dist p-3">
+      <div class="d-flex justify-content-between align-items-center">
+        <div>
+          <div class="text-muted fs-7 fw-semibold text-uppercase">Unique Medicines</div>
+          <div class="fs-2 fw-bold brand-font text-purple mt-1" style="color: #7c3aed;">{{ unique_medicines_count }}</div>
+        </div>
+        <div class="action-icon bg-purple-subtle text-purple" style="background-color: #f3e8ff; color: #7c3aed;">
+          <i class="fa-solid fa-pills"></i>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-md-3">
+    <div class="card card-modern card-stat stat-alert p-3">
+      <div class="d-flex justify-content-between align-items-center">
+        <div>
+          <div class="text-muted fs-7 fw-semibold text-uppercase">Top Issued Item</div>
+          <div class="fs-6 fw-bold text-dark mt-1 text-truncate" style="max-width: 150px;" title="{{ top_medicine.medicine_name|default:'N/A' }}">
+            {{ top_medicine.medicine_name|default:"N/A" }}
+          </div>
+          {% if top_medicine %}
+            <small class="text-danger fw-bold">{{ top_medicine.total_issued }} units</small>
+          {% endif %}
+        </div>
+        <div class="action-icon bg-danger-subtle text-danger">
+          <i class="fa-solid fa-trophy"></i>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Itemized Report Table -->
+<div class="card card-modern p-4">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h4 class="brand-font fw-bold mb-0">
+      <i class="fa-solid fa-chart-column me-2 text-primary"></i> Medicine Distribution Summary
+    </h4>
+    <span class="badge bg-light text-dark border">
+      Period: {{ start_date|date:"d M Y" }} - {{ end_date|date:"d M Y" }}
+    </span>
+  </div>
+
+  {% if report_items %}
+  <div class="table-responsive">
+    <table class="table table-custom table-hover align-middle mb-0">
+      <thead>
+        <tr>
+          <th class="text-center" style="width: 50px;">#</th>
+          <th>Medicine Name</th>
+          <th>Category</th>
+          <th>Batch Number</th>
+          <th class="text-center">Receipts Count</th>
+          <th class="text-end">Total Quantity Issued</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in report_items %}
+        <tr>
+          <td class="text-center fw-bold text-muted">{{ forloop.counter }}</td>
+          <td>
+            <div class="fw-bold fs-6 text-dark">{{ item.medicine_name }}</div>
+          </td>
+          <td>
+            <span class="badge badge-category">{{ item.medicine__category|default:"Tablet" }}</span>
+          </td>
+          <td>
+            {% if item.medicine__batch_number %}
+              <span class="badge bg-light text-dark border font-monospace"><i class="fa-solid fa-barcode me-1 text-muted"></i> {{ item.medicine__batch_number }}</span>
+            {% else %}
+              <span class="text-muted fs-7">N/A</span>
+            {% endif %}
+          </td>
+          <td class="text-center">
+            <span class="badge bg-secondary-subtle text-secondary border px-3 py-1">{{ item.receipts_count }} transaction(s)</span>
+          </td>
+          <td class="text-end">
+            <span class="fw-bold fs-5 text-primary brand-font">{{ item.total_issued }}</span> <small class="text-muted">units</small>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+      <tfoot>
+        <tr class="table-light fw-bold">
+          <td colspan="5" class="text-end text-uppercase">Grand Total Issued:</td>
+          <td class="text-end fs-4 text-primary brand-font">{{ total_period_quantity }} units</td>
+        </tr>
+      </tfoot>
+    </table>
+  </div>
+  {% else %}
+  <div class="text-center py-5 text-muted">
+    <i class="fa-solid fa-chart-line fa-3x mb-3 text-secondary"></i>
+    <h5>No Distribution Data Found</h5>
+    <p class="text-muted">No medicines were issued during the selected date period ({{ start_date|date:"d M Y" }} to {{ end_date|date:"d M Y" }}).</p>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

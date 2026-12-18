@@ -1,0 +1,213 @@
+{% extends 'inventory/base.html' %}
+{% load humanize %}
+
+{% block title %}Data Validation & Audit Report - Sherghatty SDH{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-4 py-4">
+
+  <!-- Header Banner -->
+  <div class="card shadow-sm border-0 mb-4 bg-white" style="border-left: 5px solid #f59e0b !important;">
+    <div class="card-body p-4">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+          <span class="badge bg-warning text-dark text-uppercase px-2 py-1 mb-2">Section 6 Validation</span>
+          <h2 class="fw-bold mb-1 text-dark">
+            <i class="fa-solid fa-shield-halved text-warning me-2"></i>Data Validation & Audit Report
+          </h2>
+          <p class="text-muted mb-0">
+            Automated verification of medicine matching, stock sufficiency, and non-inventory distribution tracking.
+          </p>
+        </div>
+        <div class="d-flex gap-2">
+          <a href="{% url 'stock_register_home' %}" class="btn btn-outline-secondary shadow-sm">
+            <i class="fa-solid fa-arrow-left me-1"></i> Back to Stock Register
+          </a>
+          <button onclick="window.print()" class="btn btn-primary shadow-sm">
+            <i class="fa-solid fa-print me-1"></i> Print Audit
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- KPI Cards -->
+  <div class="row g-3 mb-4">
+    <div class="col-md-3">
+      <div class="stat-card border-start border-4 border-success h-100">
+        <div class="d-flex justify-content-between align-items-center">
+          <div>
+            <div class="text-uppercase text-muted fw-bold small">Matched Distributions</div>
+            <div class="fs-2 fw-bold text-success mt-1">{{ matched_count|default:"0"|intcomma }}</div>
+            <small class="text-muted">Matched to Previous Stock List</small>
+          </div>
+          <div class="bg-success-subtle text-success p-3 rounded-circle">
+            <i class="fa-solid fa-check-double fa-2x"></i>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-md-3">
+      <div class="stat-card border-start border-4 border-info h-100">
+        <div class="d-flex justify-content-between align-items-center">
+          <div>
+            <div class="text-uppercase text-muted fw-bold small">Stock List Medicines</div>
+            <div class="fs-2 fw-bold text-dark mt-1">{{ total_meds|default:"0" }}</div>
+            <small class="text-muted">Total Distinct Drugs in System</small>
+          </div>
+          <div class="bg-info-subtle text-info p-3 rounded-circle">
+            <i class="fa-solid fa-pills fa-2x"></i>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-md-3">
+      <div class="stat-card border-start border-4 border-warning h-100">
+        <div class="d-flex justify-content-between align-items-center">
+          <div>
+            <div class="text-uppercase text-muted fw-bold small">Unmatched Records</div>
+            <div class="fs-2 fw-bold text-warning mt-1">{{ unmatched_count|default:"0" }}</div>
+            <small class="text-muted">Items not in previous stock list</small>
+          </div>
+          <div class="bg-warning-subtle text-warning p-3 rounded-circle">
+            <i class="fa-solid fa-triangle-exclamation fa-2x"></i>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-md-3">
+      <div class="stat-card border-start border-4 border-danger h-100">
+        <div class="d-flex justify-content-between align-items-center">
+          <div>
+            <div class="text-uppercase text-muted fw-bold small">Stock Deficits</div>
+            <div class="fs-2 fw-bold text-danger mt-1">{{ overdrawn_meds|length }}</div>
+            <small class="text-muted">Distributed &gt; Available Stock</small>
+          </div>
+          <div class="bg-danger-subtle text-danger p-3 rounded-circle">
+            <i class="fa-solid fa-circle-exclamation fa-2x"></i>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Section A: Stock Deficit / Overdrawn Medicines Alert -->
+  {% if overdrawn_meds %}
+    <div class="card shadow-sm border-0 mb-4 border-start border-danger border-4">
+      <div class="card-header bg-danger-subtle py-3 d-flex justify-content-between align-items-center">
+        <h5 class="mb-0 fw-bold text-danger">
+          <i class="fa-solid fa-circle-exclamation me-2"></i>Flagged Entries: Distributed Quantity Exceeds Available Stock ({{ overdrawn_meds|length }})
+        </h5>
+        <span class="badge bg-danger">Requires Attention</span>
+      </div>
+      <div class="card-body p-0">
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+              <tr>
+                <th style="width: 70px;">#</th>
+                <th style="width: 120px;">Drug Code</th>
+                <th>Medicine Name</th>
+                <th class="text-end">Opening Stock</th>
+                <th class="text-end">Total Distributed</th>
+                <th class="text-end">Balance Deficit</th>
+                <th class="text-center">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for m in overdrawn_meds %}
+                <tr>
+                  <td class="font-monospace text-muted">{{ m.sl_no }}</td>
+                  <td><span class="badge bg-secondary font-monospace">[{{ m.code }}]</span></td>
+                  <td>
+                    <strong>{{ m.clean_name|default:m.name }}</strong>
+                    <div class="text-muted small">{{ m.name }}</div>
+                  </td>
+                  <td class="text-end font-monospace">{{ m.opening_stock|intcomma }}</td>
+                  <td class="text-end font-monospace text-danger fw-bold">{{ m.total_distributed|intcomma }}</td>
+                  <td class="text-end font-monospace text-danger fw-bold fs-6">{{ m.current_stock|intcomma }}</td>
+                  <td class="text-center">
+                    <a href="{% url 'medicine_register' m.pk %}" class="btn btn-sm btn-outline-danger">
+                      <i class="fa-solid fa-receipt me-1"></i> Inspect Register
+                    </a>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  {% endif %}
+
+  <!-- Section B: Unmatched Records Table (Preserved per Section 6) -->
+  <div class="card shadow-sm border-0 mb-4">
+    <div class="card-header bg-light py-3 d-flex justify-content-between align-items-center">
+      <div>
+        <h5 class="mb-0 fw-bold text-dark">
+          <i class="fa-solid fa-list-check me-2 text-primary"></i>Unmatched Distribution Records ({{ unmatched_count }})
+        </h5>
+        <small class="text-muted">These items appeared in the distribution register but were not found in the previous drug stock list (e.g. surgical consumables, testing kits).</small>
+      </div>
+      <span class="badge bg-warning text-dark">Data Preserved</span>
+    </div>
+    <div class="card-body p-0">
+      {% if unmatched_records %}
+        <div class="table-responsive" style="max-height: 550px; overflow-y: auto;">
+          <table class="table table-hover table-striped align-middle mb-0">
+            <thead class="table-dark sticky-top">
+              <tr>
+                <th style="width: 70px;" class="text-center">S.No</th>
+                <th style="width: 110px;" class="text-center">Date</th>
+                <th>Recipient / Sub Store</th>
+                <th>Distributed Item Name</th>
+                <th style="width: 110px;" class="text-center">Item Code</th>
+                <th style="width: 100px;" class="text-end pe-3">Quantity</th>
+                <th>Reason / Flag</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for rec in unmatched_records %}
+                <tr>
+                  <td class="text-center font-monospace text-muted">{{ rec.row_sno }}</td>
+                  <td class="text-center font-monospace">{{ rec.date_str }}</td>
+                  <td class="fw-semibold text-dark">{{ rec.recipient }}</td>
+                  <td>
+                    <span class="fw-semibold">{{ rec.raw_drug_name }}</span>
+                    {% if rec.batch_no %}
+                      <div class="text-muted small">Batch: {{ rec.batch_no }}</div>
+                    {% endif %}
+                  </td>
+                  <td class="text-center">
+                    {% if rec.drug_code %}
+                      <span class="badge bg-secondary-subtle text-dark border font-monospace">[{{ rec.drug_code }}]</span>
+                    {% else %}
+                      <span class="text-muted">-</span>
+                    {% endif %}
+                  </td>
+                  <td class="text-end pe-3 font-monospace fw-bold text-primary">{{ rec.quantity|intcomma }}</td>
+                  <td>
+                    <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">
+                      {{ rec.reason }}
+                    </span>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <div class="text-center py-5 text-muted">
+          <i class="fa-solid fa-circle-check fa-3x text-success mb-2"></i>
+          <h5>All distribution records successfully matched!</h5>
+          <p class="small mb-0">No unmatched or missing items found.</p>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+
+</div>
+{% endblock %}
